@@ -1,17 +1,96 @@
-Welcome to your new TanStack app! 
+# Feature Flags Test Application
 
-# Getting Started
+Тестовое React приложение для проверки работы сервиса управления фича флагами.
 
-To run this application:
+## Возможности
+
+- 🧪 **Тестирование флагов** - оценка состояния фича флагов для разных пользователей
+- 👥 **Демо пользователи** - набор предустановленных пользователей с разными ролями и атрибутами
+- 🌍 **Окружения** - переключение между development, staging и production
+- 📊 **Статистика** - отображение количества включенных/выключенных флагов
+- 🔄 **Реальное время** - интеграция с backend API для получения актуальных данных
+- 🎨 **Современный UI** - построен с использованием Tailwind CSS и Radix UI
+
+## Установка
 
 ```bash
 npm install
-npm run start
 ```
 
-# Building For Production
+## Запуск
 
-To build this application for production:
+### Предварительные требования
+
+1. Backend сервис должен быть запущен на `http://localhost:4000`
+2. База данных должна быть настроена и мигрирована
+
+### Development режим
+
+```bash
+npm run dev
+```
+
+Приложение будет доступно на `http://localhost:3002`
+
+## Использование
+
+### 1. Запуск backend сервиса
+
+```bash
+cd ../feature-flags-backend-service
+npm run dev
+```
+
+### 2. Запуск админ панели (опционально)
+
+```bash
+cd ../feature-flags-admin-panel
+npm run dev
+```
+
+### 3. Создание флагов
+
+Используйте админ панель или API напрямую для создания фича флагов.
+
+### 4. Тестирование флагов
+
+1. Откройте тестовое приложение на `http://localhost:3002`
+2. Выберите окружение (development/staging/production)
+3. Выберите пользователя из списка или введите свой User ID
+4. Просмотрите результаты оценки флагов
+5. Флаги с зеленой рамкой включены, с серой - выключены
+
+## Демо пользователи
+
+В приложении доступны следующие тестовые пользователи:
+
+- **Алиса (Admin)** - `user-001`, admin, RU, beta tester
+- **Боб (Developer)** - `user-002`, developer, US, beta tester
+- **Кэрол (Regular User)** - `user-003`, user, RU
+- **Дэн (New User)** - `user-004`, user, GB, новый аккаунт
+- **Ева (Premium)** - `user-005`, premium, DE, gold tier
+
+## API интеграция
+
+Приложение использует следующие эндпоинты:
+
+### GET /flags
+Получение списка всех флагов
+
+### POST /evaluate
+Оценка состояния флагов для пользователя
+
+## Конфигурация
+
+Для изменения URL backend API создайте файл `.env.local`:
+
+```env
+VITE_API_BASE=http://localhost:4000
+```
+
+По умолчанию используется `/api` с проксированием в vite.config.ts
+
+## Building For Production
 
 ```bash
 npm run build
