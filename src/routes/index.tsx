@@ -6,14 +6,16 @@ import {
 	FlaskConical,
 	Loader2,
 	RefreshCw,
+	Sparkles,
 	User,
 	X,
 } from "lucide-react";
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useId, useMemo, useState } from "react";
 
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { Switch } from "@/components/ui/switch";
 import { type DemoUser, demoUsers } from "@/data/demo-users";
 import {
 	evaluateFlags,
@@ -21,6 +23,7 @@ import {
 	type FeatureFlag,
 	fetchFlags,
 } from "@/lib/featureFlags";
+import { derivePhoneSegments } from "@/lib/segments";
 import { cn } from "@/lib/utils";
 
 export const Route = createFileRoute("/")({
@@ -37,14 +40,20 @@ function FeatureFlagsTester() {
 		Record<string, boolean>
 	>({});
 	const [segmentsInput, setSegmentsInput] = useState("");
-	const [isEmployee, setIsEmployee] = useState<boolean | null>(null);
-	const [isNewCustomer, setIsNewCustomer] = useState<boolean | null>(null);
 	const [phoneNumber, setPhoneNumber] = useState("");
 	const [birthDate, setBirthDate] = useState("");
+	const [autoPhoneSegments, setAutoPhoneSegments] = useState(true);
 	const [loading, setLoading] = useState(true);
 	const [evaluating, setEvaluating] = useState(false);
 	const [error, setError] = useState<string | null>(null);
 	const [info, setInfo] = useState<string | null>(null);
+	const autoSegmentsId = useId();
+
+	const applyUserPreset = useCallback((user: DemoUser) => {
+		setSegmentsInput((user.segments ?? []).join(", "));
+		setPhoneNumber(user.phoneNumber ?? "");
+		setBirthDate(user.birthDate ?? "");
+	}, []);
 
 	const loadFlags = useCallback(async () => {
 		setLoading(true);
@@ -77,15 +86,19 @@ function FeatureFlagsTester() {
 				? { ...selectedUser, id: customUserId }
 				: selectedUser;
 			const parsedSegments = segmentsInput
-				.split(/[,\\n]/)
+				.split(/[,\n]/)
 				.map((segment) => segment.trim())
 				.filter(Boolean);
 
+			const derivedSegments = autoPhoneSegments
+				? derivePhoneSegments(phoneNumber)
+				: [];
+			const mergedSegments = Array.from(
+				new Set([...parsedSegments, ...derivedSegments]),
+			);
 			const user = {
 				...userBase,
-				segments: parsedSegments,
-				isEmployee: isEmployee ?? undefined,
-				isNewCustomer: isNewCustomer ?? undefined,
+				segments: mergedSegments,
 				phoneNumber: phoneNumber.trim() || undefined,
 				birthDate: birthDate.trim() || undefined,
 			};
@@ -103,12 +116,11 @@ function FeatureFlagsTester() {
 			setEvaluating(false);
 		}
 	}, [
+		autoPhoneSegments,
 		birthDate,
 		customUserId,
 		environment,
 		flags,
-		isEmployee,
-		isNewCustomer,
 		phoneNumber,
 		segmentsInput,
 		selectedUser,
@@ -119,18 +131,8 @@ function FeatureFlagsTester() {
 	}, [loadFlags]);
 
 	useEffect(() => {
-		setSegmentsInput((selectedUser.segments ?? []).join(", "));
-		setIsEmployee(
-			selectedUser.isEmployee === undefined ? null : !!selectedUser.isEmployee,
-		);
-		setIsNewCustomer(
-			selectedUser.isNewCustomer === undefined
-				? null
-				: !!selectedUser.isNewCustomer,
-		);
-		setPhoneNumber(selectedUser.phoneNumber ?? "");
-		setBirthDate(selectedUser.birthDate ?? "");
-	}, [selectedUser]);
+		applyUserPreset(selectedUser);
+	}, [applyUserPreset, selectedUser]);
 
 	useEffect(() => {
 		if (flags.length > 0) {
@@ -138,24 +140,22 @@ function FeatureFlagsTester() {
 		}
 	}, [flags, evaluateAllFlags]);
 
+	const derivedSegments = useMemo(
+		() => derivePhoneSegments(phoneNumber),
+		[phoneNumber],
+	);
 	const activeUserId = customUserId || selectedUser.id;
 	const enabledCount = Object.values(evaluationResults).filter(Boolean).length;
 	const totalCount = Object.keys(evaluationResults).length;
-	const employeeSelection =
-		isEmployee === null ? "unset" : isEmployee ? "yes" : "no";
-	const newCustomerSelection =
-		isNewCustomer === null ? "unset" : isNewCustomer ? "yes" : "no";
 
 	const segmentHelperText =
-		"Comma-separated keys, for example: employee, phone-last4:1234";
+		"Сегменты через запятую, например: employee, phone-last4:1234. Номер телефона добавит сегменты автоматически.";
 
 	const selectedUserChips = useMemo(() => {
 		const chips: string[] = [];
-		if (selectedUser.role) chips.push(selectedUser.role);
-		if (selectedUser.country) chips.push(selectedUser.country);
 		if (selectedUser.segments?.length) chips.push(...selectedUser.segments);
 		return chips;
-	}, [selectedUser.country, selectedUser.role, selectedUser.segments]);
+	}, [selectedUser.segments]);
 
 	return (
 		<div className="min-h-screen bg-background text-foreground">
@@ -166,14 +166,14 @@ function FeatureFlagsTester() {
 					</div>
 					<div>
 						<p className="text-sm uppercase tracking-wide text-muted-foreground">
-							Feature Flags Test App
+							Тестер фича-флагов
 						</p>
 						<h1 className="text-3xl font-semibold">
-							Тестирование выдачи фич по пользователю
+							Проверяйте поведение флагов как в проде
 						</h1>
 						<p className="text-muted-foreground">
-							Проверьте поведение фич в разных окружениях и для разных профилей
-							клиентов.
+							Выберите пресет или введите свои данные, добавьте сегменты и номер
+							телефона — сразу увидите все включения.
 						</p>
 					</div>
 					<div className="ml-auto flex items-center gap-3">
@@ -188,7 +188,7 @@ function FeatureFlagsTester() {
 							) : (
 								<RefreshCw className="h-4 w-4" />
 							)}
-							Обновить
+							Обновить флаги
 						</Button>
 					</div>
 				</div>
@@ -206,7 +206,7 @@ function FeatureFlagsTester() {
 					</div>
 				) : null}
 
-				<div className="grid gap-6 lg:grid-cols-[1fr_1.5fr]">
+				<div className="grid gap-6 lg:grid-cols-[1fr_1.2fr]">
 					<section className="space-y-6">
 						<div className="rounded-2xl border bg-card p-6 shadow-sm">
 							<div className="flex items-center gap-2">
@@ -214,9 +214,21 @@ function FeatureFlagsTester() {
 								<h2 className="text-xl font-semibold">Данные пользователя</h2>
 							</div>
 							<p className="mt-1 text-sm text-muted-foreground">
-								Выберите готовый пресет или задайте произвольные данные, включая
-								сегменты.
+								Соберите контекст пользователя — сегменты и телефон. Остальное
+								не учитывается.
 							</p>
+
+							<div className="mt-4 flex flex-wrap gap-2">
+								<Button
+									variant="outline"
+									size="sm"
+									type="button"
+									onClick={() => applyUserPreset(selectedUser)}
+									disabled={evaluating}
+								>
+									Сбросить поля к пресету
+								</Button>
+							</div>
 
 							<div className="mt-4 space-y-4">
 								<div className="space-y-2">
@@ -235,7 +247,7 @@ function FeatureFlagsTester() {
 								</div>
 
 								<div className="space-y-2">
-									<Label>Профили для теста</Label>
+									<Label>Пресеты пользователей</Label>
 									<div className="space-y-2">
 										{demoUsers.map((user) => {
 											const isSelected =
@@ -287,71 +299,68 @@ function FeatureFlagsTester() {
 								</div>
 
 								<div className="space-y-2">
-									<Label>Custom User ID</Label>
+									<Label>Свои ID (опционально)</Label>
 									<Input
 										placeholder="custom-user-123"
 										value={customUserId}
 										onChange={(e) => setCustomUserId(e.target.value)}
 									/>
 									<p className="text-xs text-muted-foreground">
-										Leave empty to keep the selected preset user.
+										Оставьте пустым, чтобы использовать выбранный пресет.
 									</p>
 								</div>
 
 								<div className="space-y-2">
-									<Label>Segments</Label>
+									<div className="flex items-center justify-between gap-3">
+										<div>
+											<Label>Сегменты</Label>
+											<p className="text-xs text-muted-foreground">
+												{segmentHelperText}
+											</p>
+										</div>
+										<div className="flex items-center gap-2 text-xs text-muted-foreground">
+											<Sparkles className="h-4 w-4" />
+											<Label
+												htmlFor={autoSegmentsId}
+												className="cursor-pointer text-xs text-muted-foreground"
+											>
+												Добавлять сегменты по номеру
+											</Label>
+											<Switch
+												id={autoSegmentsId}
+												checked={autoPhoneSegments}
+												onCheckedChange={setAutoPhoneSegments}
+												aria-label="Переключить автосегменты телефона"
+											/>
+										</div>
+									</div>
 									<Input
 										placeholder="employee, phone-last4:1234"
 										value={segmentsInput}
 										onChange={(e) => setSegmentsInput(e.target.value)}
 									/>
-									<p className="text-xs text-muted-foreground">
-										{segmentHelperText}
-									</p>
-								</div>
-
-								<div className="grid grid-cols-2 gap-3">
-									<div className="space-y-2">
-										<Label>Employee status</Label>
-										<select
-											className="w-full rounded-md border bg-background px-3 py-2 text-sm outline-none focus:ring-2 focus:ring-ring"
-											value={employeeSelection}
-											onChange={(e) =>
-												setIsEmployee(
-													e.target.value === "unset"
-														? null
-														: e.target.value === "yes",
-												)
-											}
-										>
-											<option value="unset">Not set</option>
-											<option value="yes">Employee</option>
-											<option value="no">Not employee</option>
-										</select>
-									</div>
-									<div className="space-y-2">
-										<Label>Customer status</Label>
-										<select
-											className="w-full rounded-md border bg-background px-3 py-2 text-sm outline-none focus:ring-2 focus:ring-ring"
-											value={newCustomerSelection}
-											onChange={(e) =>
-												setIsNewCustomer(
-													e.target.value === "unset"
-														? null
-														: e.target.value === "yes",
-												)
-											}
-										>
-											<option value="unset">Not set</option>
-											<option value="yes">New customer</option>
-											<option value="no">Existing customer</option>
-										</select>
-									</div>
+									{derivedSegments.length > 0 ? (
+										<div className="flex flex-wrap gap-1">
+											{derivedSegments.map((segment) => (
+												<span
+													key={segment}
+													className={cn(
+														"rounded-full border px-2 py-0.5 text-[10px]",
+														autoPhoneSegments
+															? "border-emerald-500/60 bg-emerald-500/10 text-emerald-300"
+															: "text-muted-foreground",
+													)}
+												>
+													{segment}
+												</span>
+											))}
+										</div>
+									) : null}
 								</div>
 
 								<div className="grid gap-3 md:grid-cols-2">
 									<div className="space-y-2">
-										<Label>Phone number</Label>
+										<Label>Телефон</Label>
 										<Input
 											type="tel"
 											placeholder="+7 999 111 2233"
@@ -360,7 +369,7 @@ function FeatureFlagsTester() {
 										/>
 									</div>
 									<div className="space-y-2">
-										<Label>Birth date</Label>
+										<Label>Дата рождения</Label>
 										<Input
 											type="date"
 											value={birthDate}
@@ -371,7 +380,7 @@ function FeatureFlagsTester() {
 
 								<div className="rounded-lg border bg-muted/30 p-3">
 									<p className="text-xs font-medium text-muted-foreground">
-										Текущий User ID
+										Итоговый User ID
 									</p>
 									<p className="mt-1 text-sm font-mono">{activeUserId}</p>
 								</div>
