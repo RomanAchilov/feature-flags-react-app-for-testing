@@ -38,16 +38,6 @@ export const EvaluateResponseSchema = z.object({
 });
 export type EvaluateResponse = z.infer<typeof EvaluateResponseSchema>;
 
-export const FeatureFlagSchema = z.object({
-	id: z.string(),
-	key: z.string(),
-	name: z.string(),
-	description: z.string().nullable().optional(),
-	tags: z.array(z.string()),
-	type: z.string(),
-});
-export type FeatureFlag = z.infer<typeof FeatureFlagSchema>;
-
 const ApiBaseSchema = z.string().min(1).catch("/api");
 const API_BASE = ApiBaseSchema.parse(
 	(typeof import.meta !== "undefined" && import.meta.env?.VITE_API_BASE) ||
@@ -58,10 +48,7 @@ const withBase = (path: string) => `${API_BASE.replace(/\/$/, "")}${path}`;
 
 const defaultHeaders = {
 	"Content-Type": "application/json",
-	"x-user-id": "test-app",
 };
-
-const FlagsResponseSchema = z.object({ data: z.array(FeatureFlagSchema) });
 
 const parseJson = async (res: Response) => {
 	try {
@@ -93,6 +80,11 @@ async function handleResponse<T>(
 	return schema.parse(json);
 }
 
+/**
+ * Публичное API: /evaluate
+ * Вызывает оценку флагов для указанного пользователя.
+ * Не требует авторизации.
+ */
 export async function evaluateFlags(
 	environment: FeatureEnvironment,
 	user: UserContext,
@@ -108,12 +100,4 @@ export async function evaluateFlags(
 
 	const body = await handleResponse(res, EvaluateResponseSchema);
 	return body.flags;
-}
-
-export async function fetchFlags(): Promise<FeatureFlag[]> {
-	const res = await fetch(withBase("/flags"), {
-		headers: defaultHeaders,
-	});
-	const body = await handleResponse(res, FlagsResponseSchema);
-	return body.data ?? [];
 }

@@ -1,15 +1,6 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 
-import { evaluateFlags, type FeatureFlag, fetchFlags } from "./featureFlags";
-
-const mockFlag: FeatureFlag = {
-	id: "flag-1",
-	key: "flag-1",
-	name: "Example flag",
-	description: null,
-	tags: ["beta"],
-	type: "BOOLEAN",
-};
+import { evaluateFlags } from "./featureFlags";
 
 const jsonResponse = (body: unknown, status = 200) =>
 	({
@@ -49,15 +40,25 @@ describe("feature flags client", () => {
 		);
 	});
 
-	it("fetches available flags and parses schema", async () => {
-		const fetchMock = mockFetch(jsonResponse({ data: [mockFlag] }));
+	it("evaluates multiple flags at once", async () => {
+		const fetchMock = mockFetch(
+			jsonResponse({ flags: { "flag-1": true, "flag-2": false } }),
+		);
 
-		const flags = await fetchFlags();
+		const result = await evaluateFlags(
+			"staging",
+			{ id: "user-1", segments: ["beta"] },
+			["flag-1", "flag-2"],
+		);
 
-		expect(flags).toEqual([mockFlag]);
-		expect(fetchMock).toHaveBeenCalledWith("/api/flags", {
-			headers: expect.objectContaining({ "x-user-id": "test-app" }),
-		});
+		expect(result).toEqual({ "flag-1": true, "flag-2": false });
+		expect(fetchMock).toHaveBeenCalledWith(
+			"/api/evaluate",
+			expect.objectContaining({
+				method: "POST",
+				body: expect.stringContaining('"environment":"staging"'),
+			}),
+		);
 	});
 
 	it("throws when backend responds with error body", async () => {
